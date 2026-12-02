@@ -28,12 +28,29 @@ module.exports = async (req, res) => {
 
     const site = (process.env.SITE_URL || `https://${req.headers.host}`).replace(/\/$/, "");
 
-    const line_items = [];
-    for (const it of items) {
-      const p = byId.get(it.id);
-      if (!p) return res.status(400).json({ error: "An item in your bag is no longer available." });
-      if (p.in_stock === false) return res.status(400).json({ error: `${p.name} is sold out.` });
-      const qty = Math.min(20, Math.max(1, parseInt(it.qty, 10) || 1));
+   const combinedItems = new Map();
+
+for (const it of items) {
+  const id = String(it.id);
+  const qty = Number(it.qty);
+
+  if (!Number.isInteger(qty) || qty < 1 || qty > 20) {
+    return res.status(400).json({ error: "Invalid quantity." });
+  }
+
+  combinedItems.set(id, (combinedItems.get(id) || 0) + qty);
+}
+
+const line_items = [];
+
+for (const [id, qty] of combinedItems) {
+  const p = byId.get(id);
+
+  if (!p) return res.status(400).json({ error: "An item in your bag is no longer available." });
+
+  if (p.in_stock === false) return res.status(400).json({ error: `${p.name} is sold out.` });
+
+  if (qty > 20) return res.status(400).json({ error: "Maximum quantity is 20 per product." });
       if (
   process.env.INVENTORY_TRACKING_ENABLED === "true" &&
   qty > Number(p.stock_quantity || 0)
