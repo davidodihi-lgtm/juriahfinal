@@ -68,7 +68,7 @@ async function sendOrderEmail({
 
   try {
     const { error: emailError } = await resend.emails.send({
-      from: "Juriah Monique Adornments <onboarding@resend.dev>",
+  from: "Juriah Monique Adornments <orders@juriahmoniqueadornments.com>",
       to: [emailTo],
       subject,
       text: [
