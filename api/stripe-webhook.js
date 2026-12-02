@@ -141,7 +141,26 @@ module.exports = async (req, res) => {
       signature,
       process.env.STRIPE_WEBHOOK_SECRET
     );
+if (
+  event.type === "checkout.session.expired" ||
+  event.type === "checkout.session.async_payment_failed"
+) {
+  const session = event.data.object;
+  const reservationId = session.metadata?.reservation_id;
 
+  if (reservationId) {
+    const { error } = await supabase
+      .from("inventory_reservations")
+      .update({ status: "released" })
+      .eq("reservation_id", reservationId)
+      .eq("status", "pending");
+
+    if (error) throw error;
+  }
+
+  return res.status(200).json({ received: true });
+}
+    
     if (
       event.type === "checkout.session.completed" ||
       event.type === "checkout.session.async_payment_succeeded"
@@ -217,6 +236,17 @@ module.exports = async (req, res) => {
         );
 
         if (inventoryError) throw inventoryError;
+        const reservationId = session.metadata?.reservation_id;
+
+if (reservationId) {
+  const { error: reservationError } = await supabase
+    .from("inventory_reservations")
+    .update({ status: "completed" })
+    .eq("reservation_id", reservationId)
+    .eq("status", "pending");
+
+  if (reservationError) throw reservationError;
+}
       }
 
       // Email 1: Customer confirmation (test Gmail)
