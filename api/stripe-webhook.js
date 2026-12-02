@@ -19,11 +19,16 @@ async function sendOrderEmail({
   subject,
   message
 }) {
-  const emailTo = process.env.ORDER_TEST_EMAIL;
-  if (!emailTo) {
-    console.error("ORDER_TEST_EMAIL is missing");
-    return;
-  }
+const emailTo = !session.livemode
+  ? process.env.ORDER_TEST_EMAIL
+  : statusColumn === "owner_email_status"
+    ? process.env.ORDER_OWNER_EMAIL
+    : session.customer_details?.email || session.customer_email;
+
+if (!emailTo) {
+  console.error("Order email recipient is missing");
+  return;
+}
 
   // Claim this email so repeated Stripe events do not
   // normally send the same notification again.
