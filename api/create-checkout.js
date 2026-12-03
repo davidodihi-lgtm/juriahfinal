@@ -3,6 +3,10 @@ const { createClient } = require("@supabase/supabase-js");
 const { randomUUID } = require("crypto");
 
 const SHIP_TO = ["US", "CA", "GB"];
+function isDefinitiveStripeFailure(error) {
+  return error.type === "StripeInvalidRequestError"
+    && error.statusCode === 400;
+}
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
@@ -141,7 +145,10 @@ module.exports = async (req, res) => {
       }
     }
 
-    const session = await stripe.checkout.sessions.create(
+   let session;
+
+try {
+  session = await stripe.checkout.sessions.create(
       {
         mode: "payment",
         line_items,
@@ -161,7 +168,22 @@ module.exports = async (req, res) => {
       },
       { idempotencyKey: reservationId }
     );
+} catch (stripeError) {
+  if (trackingEnabled && isDefinitiveStripeFailure(stripeError)) {
+    const { error: releaseError } = await supabase
+      .from("inventory_reservations")
+      .update({ status: "released" })
+      .eq("reservation_id", reservationId)
+      .eq("status", "pending");
 
+    if (releaseError) {
+      console.error("Reservation release failed:", releaseError);
+    }
+  }
+
+  throw stripeError;
+}
+  
     if (trackingEnabled) {
       const { error: updateError } = await supabase
         .from("inventory_reservations")
