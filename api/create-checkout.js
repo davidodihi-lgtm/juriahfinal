@@ -166,7 +166,11 @@ try {
             }
           : {})
       },
-      { idempotencyKey: reservationId }
+     {
+  idempotencyKey: reservationId,
+  maxNetworkRetries: 2,
+  timeout: 10000
+}
     );
 } catch (stripeError) {
   if (trackingEnabled && isDefinitiveStripeFailure(stripeError)) {
